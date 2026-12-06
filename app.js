@@ -397,10 +397,13 @@ icon.flask = (x, y) => {
   ctx.drawImage(FLASK_SPRITE, Math.round(x - 8), Math.round(y - 8), 16, 16);
   ctx.imageSmoothingEnabled = true;
 };
+const CHEM_GREEN = "#39ff14";
 // Star-file icons other than the pink star: drawing function, hover colour and symbol, search kind.
 const MARK_ICONS = {
   skull: { draw: (x, y) => icon.skull(x, y), color: "#fff", sym: "☠", kind: "☠ Hazard" },
   flask: { draw: (x, y) => icon.flask(x, y), color: FLASK_GLASS, sym: "⚗", kind: "⚗ Lab" },
+  // World items that dismantle into a smuggling item: square like the hacking parts, bright green (J).
+  chem: { draw: (x, y, r) => icon.square(x, y, r * 0.8, CHEM_GREEN), color: "#fff", sym: "■", kind: "Dismantle item" },
 };
 
 // ---- Route ----
@@ -740,9 +743,16 @@ function draw() {
   for (const s of G.stars || []) {
     const [x, y] = toScreen(s.X, s.Y); if (!onScreen(x, y)) continue;
     const mi = MARK_ICONS[s.icon], color = mi ? mi.color : COLORS.star;
-    if (mi) mi.draw(x, y); else icon.star(x, y);
+    if (mi) mi.draw(x, y, r); else icon.star(x, y);
     if (s.label) label([{ parts: [[s.label, color]], px: textPx("camp1"), bold: true }], x + 12, y);
     const img = s.image ? `<img src="${esc(s.image)}" alt="">` : "";
+    if (s.part) {   // dismantle item: hover laid out like the hacking parts
+      hits.push({ x, y, r: r + 4, tip: `<b>${esc(s.tip)}</b><br>Dismantle → ${esc(s.part)}${s.time ? ` <span class="muted">(${esc(s.time)})</span>` : ""}` +
+        (s.kg != null ? `<br>${esc(s.kg)} kg` : "") + `<br><span class="muted">${esc(s.grid)}${s.area ? " · " + esc(s.area) : ""}</span>` +
+        (s.itemImage ? `<div class="recipe"><img class="item" src="${esc(s.itemImage)}" alt=""></div>` : "") +
+        (s.note ? `<div class="note">${esc(s.note)}</div>` : "") });
+      continue;
+    }
     hits.push({ x, y, r: 10, tip: `<b style="color:${color}">${mi ? "" : "★ "}${esc(s.tip || s.label || "Marked spot")}</b><br><span class="muted">${esc(s.grid)}</span>${img}` });
   }
   // Search result: two rings pulsing outward for FOUND_MS, then gone.
@@ -1035,7 +1045,7 @@ tip.addEventListener("load", () => { if (tip.style.display === "block") placeTip
 // Fetch the hover pictures (hacking parts, stars) once, up front, and put those same loaded <img> elements into the tip.
 // A fresh <img> would download again whenever the server says not to cache (the local serve.py does), which took seconds.
 const preloaded = new Map();
-for (const src of new Set([...(G.hackparts || []), ...(G.stars || [])].flatMap(o => [o.image, ...(o.photos || [])]).filter(Boolean))) {
+for (const src of new Set([...(G.hackparts || []), ...(G.stars || [])].flatMap(o => [o.image, o.itemImage, ...(o.photos || [])]).filter(Boolean))) {
   const im = new Image(); im.src = src; preloaded.set(src, im);
 }
 function usePreloaded() {
